@@ -45,10 +45,10 @@ if you raise or lower the floor, change the profile as well as the `use` lines.
 | `Changes` | what changed and when, per release |
 | `dist.ini` | the build, and what has to be installed to run it |
 
-Perl-Critic-Policy-ErrorHandling-RequireCheckedIndirectResults is beside this
-one in `~/Code`.  Its `passes_value_on` decides whether the last statement of a
-block passes its value on, for both policies.  So a change to that rule goes
-there, not here.
+Perl-Critic-Distribution is beside this one in `~/Code`.  The
+`passes_value_on` of its Perl::Critic::Distribution::PPI decides whether the
+last statement of a block passes its value on, for this policy and for
+RequireCheckedIndirectResults.  So a change to that rule goes there, not here.
 
 ## Finishing a changeset
 

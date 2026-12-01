@@ -7,8 +7,8 @@ use warnings FATAL => 'all';
 use 5.014;
 use re '/aa';
 use Readonly;
-use Perl::Critic::Utils                                                qw{ :severities };
-use Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults ();
+use Perl::Critic::Utils             qw{ :severities };
+use Perl::Critic::Distribution::PPI qw{ passes_value_on };
 
 use parent qw{Perl::Critic::Policy};
 
@@ -64,8 +64,9 @@ does not.  It leaves them alone: a result that is returned, an argument of a
 sub or a method, or the last statement of a sub or a C<map> block.  The last
 statement of a C<do> or an C<eval> block passes its value to the block, and the
 block is then read as the call was, so C<< do { IO::File->new(...) } or die >>
-is checked.  L<Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults>
-decides which statement passes its value on, for both policies.
+is checked.  L<Perl::Critic::Distribution::PPI/passes_value_on> decides which
+statement passes its value on, for this policy and for
+L<Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults>.
 
 =head2 Not checked
 
@@ -270,7 +271,7 @@ sub is_checked {
             return $STORES{ $lead->content } ? 0 : 1;
         }
 
-        my $block   = Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults::passes_value_on($statement) or return 0;
+        my $block   = passes_value_on($statement) or return 0;
         my $keyword = $block->sprevious_sibling;
         return 1 if !$keyword || !$keyword->isa('PPI::Token::Word') || !$HANDS_ON{ $keyword->content };
         ( $first, $last ) = ( $keyword, $block );
