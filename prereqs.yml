@@ -1,0 +1,10 @@
+# Read by [PrereqsFile] in dist.ini, for prerequisites [AutoPrereqs] cannot find
+# in the code.  The perl floor is here as well as on the use line of every file,
+# so the metadata states it even where one file leaves that line out.
+#
+# RequireCheckedIndirectResults is loaded with an empty import list, so
+# [AutoPrereqs] finds it but not the version that has passes_value_on.
+runtime:
+  requires:
+    perl: '5.014'
+    Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults: '0.002'
