@@ -34,9 +34,19 @@ A constructor of an IO::\* class: `new` with arguments, `new_tmpfile` and
 `new` with no arguments makes a handle that is not open yet, and cannot fail.
 
 A method that opens a handle that already exists: `open` and `fdopen`,
-called on anything but a class name, as `$fh->open(...)` or
-`$self->{fh}->open(...)`.  The class of an object is not known here, so
-every method of those names is read as one.
+called on one of those classes by name, or on a scalar that this scope set
+from one of their constructors, as in
+
+```perl
+my $fh = IO::File->new;
+$fh->open( $path, 'r' );
+```
+
+The variable is set by the last statement before the call, in its block or a
+block around it, that declares it or assigns to it.  A method of these names on
+anything else, such as `$self->{fh}->open(...)`, an argument of the sub,
+or `$browser->open($url)`, is left alone, because its class is not known
+here.
 
 ["CONFIGURATION"](#configuration) changes all three lists.
 
@@ -60,8 +70,9 @@ does not.  It leaves them alone: a result that is returned, an argument of a
 sub or a method, or the last statement of a sub or a `map` block.  The last
 statement of a `do` or an `eval` block passes its value to the block, and the
 block is then read as the call was, so `do { IO::File->new(...) } or die`
-is checked.  [Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults](https://metacpan.org/pod/Perl%3A%3ACritic%3A%3APolicy%3A%3AErrorHandling%3A%3ARequireCheckedIndirectResults)
-decides which statement passes its value on, for both policies.
+is checked.  ["passes\_value\_on" in Perl::Critic::Distribution::PPI](https://metacpan.org/pod/Perl%3A%3ACritic%3A%3ADistribution%3A%3APPI#passes_value_on) decides which
+statement passes its value on, for this policy and for
+[Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults](https://metacpan.org/pod/Perl%3A%3ACritic%3A%3APolicy%3A%3AErrorHandling%3A%3ARequireCheckedIndirectResults).
 
 ## Not checked
 
@@ -111,6 +122,17 @@ Whether a word is the method of a call that opens a handle, as
 which are siblings in one statement, and the name of the call for the report,
 such as `IO::File->new` or `->open`.  Otherwise the empty list.
 
+### is\_constructed
+
+```perl
+my $known = $policy->is_constructed( '$fh', $elem );
+```
+
+Whether a scalar is set from a constructor of one of the classes, as seen
+from an element: the last statement before it that declares the variable or
+assigns to it, as ["statements\_before"](#statements_before) finds them, assigns the result of
+`CLASS->CONSTRUCTOR`.
+
 ## FUNCTIONS
 
 The steps of `violates`, for its tests.
@@ -125,6 +147,29 @@ Whether the value of the elements from `$first` to `$last`, siblings in one
 statement, is checked or passed on, as ["Checked"](#checked) and ["Passed on"](#passed-on) say.  It
 reads outward from the call, through parentheses, an assignment, and the `do`
 or `eval` block that the call is the last statement of.
+
+### statements\_before
+
+```perl
+my @statements = statements_before($elem);
+```
+
+The statements that run before an element in its scope, nearest first: the
+statements that hold it, the statements before each of them in its block, and
+the statements of a condition before a block, as in `if ( my $fh = ... ) { }`.
+The statements inside an earlier statement, such as the body of a sub, are not
+among them.
+
+### assignment\_to
+
+```perl
+my $value = assignment_to( $statement, '$fh' );
+```
+
+What a statement assigns to a scalar: an array reference of the significant
+elements after the `=` of `my $fh = ...` or `$fh = ...`, which is empty for
+a declaration with no such `=`, as `my ( $fh ) = @_`.  Undef when the
+statement neither declares the variable nor assigns to it.
 
 ### tests\_variable
 
