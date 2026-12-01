@@ -62,9 +62,8 @@ $check_table->(
     'IO::Dir'                               => [ 1, q{my $dh = IO::Dir->new($dir); my @files = $dh->read;} ],
     'IO::Socket::INET'                      => [ 1, q{my $sock = IO::Socket::INET->new( PeerAddr => $host ); go();} ],
     'new_tmpfile, which takes nothing'      => [ 1, q{my $fh = IO::File->new_tmpfile; go();} ],
-    'an open method'                        => [ 1, q{$fh->open( $path, 'r' );} ],
-    'an open method through a hash'         => [ 1, q{$self->{fh}->open( $path, 'r' );} ],
-    'fdopen'                                => [ 1, q{$io->fdopen( 3, 'w' );} ],
+    'an open method'                        => [ 1, q{my $fh = IO::File->new; $fh->open( $path, 'r' );} ],
+    'fdopen'                                => [ 1, q{my $io = IO::Handle->new; $io->fdopen( 3, 'w' );} ],
     'stored in a hash, and never tested'    => [ 1, q{$h{fh} = IO::File->new( $path, 'r' ); go();} ],
     'in a hash constructor'                 => [ 1, q{my %h = ( fh => IO::File->new( $path, 'r' ) );} ],
     'in an anonymous hash'                  => [ 1, q{return { fh => IO::File->new( $path, 'r' ) };} ],
@@ -81,21 +80,20 @@ $check_table->(
 $check_table->(
     'checked at once',
     $critic,
-    'or die'                         => [ 0, q{my $fh = IO::File->new( $path, 'r' ) or die "$path: $!";} ],
-    '|| die'                         => [ 0, q{IO::File->new( $path, 'r' ) || die;} ],
-    '// die'                         => [ 0, q{my $fh = IO::File->new( $path, 'r' ) // die "$path: $!";} ],
-    'and'                            => [ 0, q{IO::File->new( $path, 'r' ) and go();} ],
-    'a ternary'                      => [ 0, q{my $ok = IO::File->new( $path, 'r' ) ? 1 : 0;} ],
-    'in the condition of an unless'  => [ 0, q{unless ( my $fh = IO::File->new( $path, 'r' ) ) { die }} ],
-    'in the condition of an if'      => [ 0, q{if ( my $fh = IO::File->new( $path, 'r' ) ) { go($fh) }} ],
-    'in parentheses, then or die'    => [ 0, q{( my $fh = IO::File->new( $path, 'r' ) ) or die;} ],
-    'the condition of a postfix if'  => [ 0, q{go() if IO::File->new( $path, 'r' );} ],
-    'a do block, or die'             => [ 0, q{my $fh = do { IO::File->new( $path, 'r' ) } or die;} ],
-    'an eval block, or die'          => [ 0, q{my $fh = eval { IO::File->new( $path, 'r' ) } or die;} ],
-    'a do block in a do block'       => [ 0, q{my $fh = do { do { IO::File->new( $path, 'r' ) } } // die;} ],
-    'stored in a hash, or die'       => [ 0, q{$self->{fh} = IO::File->new( $path, 'r' ) or die;} ],
-    'an open method, or die'         => [ 0, q{$fh->open( $path, 'r' ) or die "$path: $!";} ],
-    'an open method through a hash ' => [ 0, q{$self->{fh}->open( $path, 'r' ) or die;} ],
+    'or die'                        => [ 0, q{my $fh = IO::File->new( $path, 'r' ) or die "$path: $!";} ],
+    '|| die'                        => [ 0, q{IO::File->new( $path, 'r' ) || die;} ],
+    '// die'                        => [ 0, q{my $fh = IO::File->new( $path, 'r' ) // die "$path: $!";} ],
+    'and'                           => [ 0, q{IO::File->new( $path, 'r' ) and go();} ],
+    'a ternary'                     => [ 0, q{my $ok = IO::File->new( $path, 'r' ) ? 1 : 0;} ],
+    'in the condition of an unless' => [ 0, q{unless ( my $fh = IO::File->new( $path, 'r' ) ) { die }} ],
+    'in the condition of an if'     => [ 0, q{if ( my $fh = IO::File->new( $path, 'r' ) ) { go($fh) }} ],
+    'in parentheses, then or die'   => [ 0, q{( my $fh = IO::File->new( $path, 'r' ) ) or die;} ],
+    'the condition of a postfix if' => [ 0, q{go() if IO::File->new( $path, 'r' );} ],
+    'a do block, or die'            => [ 0, q{my $fh = do { IO::File->new( $path, 'r' ) } or die;} ],
+    'an eval block, or die'         => [ 0, q{my $fh = eval { IO::File->new( $path, 'r' ) } or die;} ],
+    'a do block in a do block'      => [ 0, q{my $fh = do { do { IO::File->new( $path, 'r' ) } } // die;} ],
+    'stored in a hash, or die'      => [ 0, q{$self->{fh} = IO::File->new( $path, 'r' ) or die;} ],
+    'an open method, or die'        => [ 0, q{my $fh = IO::File->new; $fh->open( $path, 'r' ) or die "$path: $!";} ],
 );
 
 $check_table->(
@@ -126,6 +124,31 @@ $check_table->(
 );
 
 $check_table->(
+    'an open method on what is known to be an IO::* handle',
+    $critic,
+    'on a class name'                  => [ 1, q{IO::File->open( $path, 'r' );} ],
+    'set without my'                   => [ 1, q{$fh = IO::File->new; $fh->open( $path, 'r' );} ],
+    'set in an outer block'            => [ 1, q{my $fh = IO::File->new; if ($want) { $fh->open( $path, 'r' ); }} ],
+    'set in the condition of an if'    => [ 1, q{if ( my $fh = IO::File->new ) { $fh->open( $path, 'r' ); }} ],
+    'set in the same statement'        => [ 1, q{my $fh = IO::File->new and $fh->open( $path, 'r' );} ],
+    'set from a constructor with args' => [ 1, q{my $fh = IO::File->new( $path, 'r' ) or die; $fh->open( $other, 'r' );} ],
+);
+
+$check_table->(
+    'an open method on something whose class is not known',
+    $critic,
+    'a variable set nowhere'                => [ 0, q{$fh->open( $path, 'r' );} ],
+    'a browser, say'                        => [ 0, q{my $browser = Some::Browser->new; $browser->open($url);} ],
+    'set again from something else'         => [ 0, q{my $fh = IO::File->new; $fh = get_handle(); $fh->open( $path, 'r' );} ],
+    'an argument of the sub'                => [ 0, q{sub f { my ($fh) = @_; $fh->open( $path, 'r' ); }} ],
+    'declared again in an inner block'      => [ 0, q{my $fh = IO::File->new; { my ($fh) = @_; $fh->open( $path, 'r' ); }} ],
+    'set in another sub'                    => [ 0, q{sub f { my $fh = IO::File->new } sub g { $fh->open( $path, 'r' ); }} ],
+    'through a hash'                        => [ 0, q{$self->{fh}->open( $path, 'r' );} ],
+    'through a hash set from a constructor' => [ 0, q{$self->{fh} = IO::File->new; $self->{fh}->open( $path, 'r' );} ],
+    'set after the call'                    => [ 0, q{$fh->open( $path, 'r' ); my $fh = IO::File->new;} ],
+);
+
+$check_table->(
     'not an opener',
     $critic,
     'a constructor with no arguments'  => [ 0, q{my $fh = IO::File->new; $fh->open( $path, 'r' ) or die;} ],
@@ -140,10 +163,11 @@ $check_table->(
 $check_table->(
     'configured',
     $critic_with->("classes = My::Handle\nmethods = reopen"),
-    'a class named'            => [ 1, q{my $fh = My::Handle->new($path); go();} ],
-    'a class no longer named'  => [ 0, q{my $fh = IO::File->new( $path, 'r' ); go();} ],
-    'a method named'           => [ 1, q{$fh->reopen($path);} ],
-    'a method no longer named' => [ 0, q{$fh->open($path);} ],
+    'a class named'                       => [ 1, q{my $fh = My::Handle->new($path); go();} ],
+    'a method of a class named'           => [ 1, q{my $fh = My::Handle->new; $fh->reopen($path);} ],
+    'a method of a class no longer named' => [ 0, q{my $fh = IO::File->new; $fh->reopen($path);} ],
+    'a class no longer named'             => [ 0, q{my $fh = IO::File->new( $path, 'r' ); go();} ],
+    'a method no longer named'            => [ 0, q{my $fh = My::Handle->new; $fh->open($path);} ],
 );
 $check_table->(
     'configured',

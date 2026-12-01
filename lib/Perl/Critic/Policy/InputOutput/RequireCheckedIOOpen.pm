@@ -7,6 +7,7 @@ use warnings FATAL => 'all';
 use 5.014;
 use re '/aa';
 use Readonly;
+use List::Util                      qw{ any };
 use Perl::Critic::Utils             qw{ :severities };
 use Perl::Critic::Distribution::PPI qw{ passes_value_on };
 
@@ -38,9 +39,17 @@ C<new_from_fd>, called on the class by name, as C<< IO::File->new(...) >>.
 C<new> with no arguments makes a handle that is not open yet, and cannot fail.
 
 A method that opens a handle that already exists: C<open> and C<fdopen>,
-called on anything but a class name, as C<< $fh->open(...) >> or
-C<< $self->{fh}->open(...) >>.  The class of an object is not known here, so
-every method of those names is read as one.
+called on one of those classes by name, or on a scalar that this scope set
+from one of their constructors, as in
+
+    my $fh = IO::File->new;
+    $fh->open( $path, 'r' );
+
+The variable is set by the last statement before the call, in its block or a
+block around it, that declares it or assigns to it.  A method of these names on
+anything else, such as C<< $self->{fh}->open(...) >>, an argument of the sub,
+or C<< $browser->open($url) >>, is left alone, because its class is not known
+here.
 
 L</CONFIGURATION> changes all three lists.
 
@@ -185,23 +194,40 @@ sub opener_at {
 
     if ( $invocant->isa('PPI::Token::Word') ) {
         my $class = $invocant->content;
-        return if !$self->{_classes}{$class} || !$self->{_constructors}{$method};
-        return if $method eq 'new' && !( $args && $args->schildren );
+        return if !$self->{_classes}{$class};
+        return if !$self->{_constructors}{$method} && !$self->{_methods}{$method};
+        return if $method eq 'new'                 && !( $args && $args->schildren );
         return ( $invocant, $args // $word, "$class->$method" );
     }
     return if !$self->{_methods}{$method};
+    return if !$invocant->isa('PPI::Token::Symbol') || $invocant->raw_type ne q{$};
+    return if !$self->is_constructed( $invocant->symbol, $word );
+    return ( $invocant, $args // $word, "->$method" );
+}
 
-    # Back from the invocant over the subscripts of a chain such as
-    # $self->{fh}, to the variable that starts it.
-    my $first = $invocant;
-    while ( $first->isa('PPI::Structure::Subscript') ) {
-        my $before = $first->sprevious_sibling or last;
-        if ( $before->isa('PPI::Token::Operator') && $before->content eq '->' ) {
-            $before = $before->sprevious_sibling or last;
-        }
-        $first = $before;
+=head3 is_constructed
+
+    my $known = $policy->is_constructed( '$fh', $elem );
+
+Whether a scalar is set from a constructor of one of the classes, as seen
+from an element: the last statement before it that declares the variable or
+assigns to it, as L</statements_before> finds them, assigns the result of
+C<< CLASS->CONSTRUCTOR >>.
+
+=cut
+
+sub is_constructed {
+    my ( $self, $variable, $elem ) = @_;
+    no autovivification;
+
+    foreach my $statement ( statements_before($elem) ) {
+        my $value = assignment_to( $statement, $variable ) or next;
+        my ( $class, $arrow, $constructor ) = @$value;
+        return 0 if !$class || !$class->isa('PPI::Token::Word') || !$self->{_classes}{ $class->content };
+        return 0 if !$arrow || $arrow->content ne '->';
+        return $constructor && $constructor->isa('PPI::Token::Word') && $self->{_constructors}{ $constructor->content } ? 1 : 0;
     }
-    return ( $first, $args // $word, "->$method" );
+    return 0;
 }
 
 =head2 FUNCTIONS
@@ -277,6 +303,59 @@ sub is_checked {
         ( $first, $last ) = ( $keyword, $block );
     }
     return 0;
+}
+
+=head3 statements_before
+
+    my @statements = statements_before($elem);
+
+The statements that run before an element in its scope, nearest first: the
+statements that hold it, the statements before each of them in its block, and
+the statements of a condition before a block, as in C<if ( my $fh = ... ) { }>.
+The statements inside an earlier statement, such as the body of a sub, are not
+among them.
+
+=cut
+
+sub statements_before {
+    my ($elem) = @_;
+
+    my @found;
+    for ( my $node = $elem; $node; $node = $node->parent ) {
+        push @found, $node if $node != $elem && $node->isa('PPI::Statement');
+        for ( my $at = $node->sprevious_sibling; $at; $at = $at->sprevious_sibling ) {
+            if ( $at->isa('PPI::Statement') ) {
+                push @found, $at;
+            }
+            elsif ( $at->isa('PPI::Structure::Condition') ) {
+                push @found, reverse grep { $_->isa('PPI::Statement') } $at->schildren;
+            }
+        }
+    }
+    return @found;
+}
+
+=head3 assignment_to
+
+    my $value = assignment_to( $statement, '$fh' );
+
+What a statement assigns to a scalar: an array reference of the significant
+elements after the C<=> of C<my $fh = ...> or C<$fh = ...>, which is empty for
+a declaration with no such C<=>, as C<my ( $fh ) = @_>.  Undef when the
+statement neither declares the variable nor assigns to it.
+
+=cut
+
+sub assignment_to {
+    my ( $statement, $variable ) = @_;
+
+    my @parts = $statement->schildren;
+    shift @parts if @parts && $parts[0]->isa('PPI::Token::Word') && $DECLARATOR{ $parts[0]->content };
+    if ( @parts >= 2 && $parts[0]->isa('PPI::Token::Symbol') && $parts[0]->symbol eq $variable && $parts[1]->isa('PPI::Token::Operator') && $parts[1]->content eq q{=} ) {
+        return [ @parts[ 2 .. $#parts ] ];
+    }
+    return [] if $statement->isa('PPI::Statement::Variable') && any { $_ eq $variable } $statement->variables;
+    return;
 }
 
 =head3 tests_variable
