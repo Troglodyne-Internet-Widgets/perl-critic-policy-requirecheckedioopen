@@ -14,8 +14,10 @@ use parent qw{Perl::Critic::Policy};
 
 =head1 SYNOPSIS
 
-    my $fh = IO::File->new( $path, 'r' );                  # reported
-    my $fh = IO::File->new( $path, 'r' ) or die "$path: $!";
+    my ( $path, $dir );
+
+    my $log = IO::File->new( $path, 'r' );                 # reported
+    my $in  = IO::File->new( $path, 'r' ) or die "$path: $!";
 
     my $dh = IO::Dir->new($dir);
     die "$dir: $!" unless $dh;                             # checked

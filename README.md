@@ -1,0 +1,177 @@
+# NAME
+
+Perl::Critic::Policy::InputOutput::RequireCheckedIOOpen - Check what IO::File->new and the other IO::\* openers return.
+
+# VERSION
+
+version 0.001
+
+# SYNOPSIS
+
+```perl
+my ( $path, $dir );
+
+my $log = IO::File->new( $path, 'r' );                 # reported
+my $in  = IO::File->new( $path, 'r' ) or die "$path: $!";
+
+my $dh = IO::Dir->new($dir);
+die "$dir: $!" unless $dh;                             # checked
+```
+
+# DESCRIPTION
+
+`InputOutput::RequireCheckedOpen` reports an `open` whose result nobody
+checks.  The core IO::\* modules open a file, a directory or a socket in a
+constructor or in a method, and return undef when that fails, with the reason in
+`$!`.  This policy reports such a call whose result nobody checks.  An
+unchecked handle fails later, at its first read or write, far from the cause,
+and without the reason.
+
+## Which calls
+
+A constructor of an IO::\* class: `new` with arguments, `new_tmpfile` and
+`new_from_fd`, called on the class by name, as `IO::File->new(...)`.
+`new` with no arguments makes a handle that is not open yet, and cannot fail.
+
+A method that opens a handle that already exists: `open` and `fdopen`,
+called on anything but a class name, as `$fh->open(...)` or
+`$self->{fh}->open(...)`.  The class of an object is not known here, so
+every method of those names is read as one.
+
+["CONFIGURATION"](#configuration) changes all three lists.
+
+## Checked
+
+The result is checked when it is tested where it is made: followed by `or`,
+`||`, `//`, `and`, `&&`, `xor` or `?`, or in the condition of an `if`,
+an `unless`, a loop or a postfix modifier.  That holds through parentheses
+and through an assignment, so `( my $fh = IO::File->new(...) ) or die` is
+checked.
+
+It is also checked when it is assigned, and the next statement tests the
+variable that it was assigned to: in the condition of an `if` or `unless`, in
+a postfix `if` or `unless`, or before one of the operators above, as in
+`$fh or die` and `defined $fh or die`.  Only the next statement counts.
+
+## Passed on
+
+Some results go to code that this policy does not read, which checks them or
+does not.  It leaves them alone: a result that is returned, an argument of a
+sub or a method, or the last statement of a sub or a `map` block.  The last
+statement of a `do` or an `eval` block passes its value to the block, and the
+block is then read as the call was, so `do { IO::File->new(...) } or die`
+is checked.  [Perl::Critic::Policy::ErrorHandling::RequireCheckedIndirectResults](https://metacpan.org/pod/Perl%3A%3ACritic%3A%3APolicy%3A%3AErrorHandling%3A%3ARequireCheckedIndirectResults)
+decides which statement passes its value on, for both policies.
+
+## Not checked
+
+A result that is dropped, or assigned and not tested in the next statement, or
+stored in an array or a hash, by `push`, `unshift` or `splice` or in a
+constructor such as `{ fh => IO::File->new(...) }`, or used by another
+operator, as in `IO::File->new(...)->getline`.
+
+# CONFIGURATION
+
+```
+[InputOutput::RequireCheckedIOOpen]
+classes      = IO::File IO::Dir My::Handle
+constructors = new new_tmpfile
+methods      = open fdopen reopen
+```
+
+Each replaces the default list, which ["Which calls"](#which-calls) gives.  The default of
+`classes` is IO::File, IO::Dir, IO::Handle, IO::Pipe, IO::Socket,
+IO::Socket::INET, IO::Socket::UNIX and IO::Socket::IP.
+
+## METHODS
+
+### supported\_parameters
+
+`classes`, `constructors` and `methods`.  See ["CONFIGURATION"](#configuration).
+
+### default\_severity
+
+### default\_themes
+
+### applies\_to
+
+The name of the method, which is where a call of a constructor or of an opener
+can be told from any other call.
+
+### violates
+
+### opener\_at
+
+```perl
+my ( $first, $last, $name ) = $policy->opener_at($word);
+```
+
+Whether a word is the method of a call that opens a handle, as
+["Which calls"](#which-calls) says.  If it is, the first and the last element of the call,
+which are siblings in one statement, and the name of the call for the report,
+such as `IO::File->new` or `->open`.  Otherwise the empty list.
+
+## FUNCTIONS
+
+The steps of `violates`, for its tests.
+
+### is\_checked
+
+```perl
+my $checked = is_checked( $first, $last );
+```
+
+Whether the value of the elements from `$first` to `$last`, siblings in one
+statement, is checked or passed on, as ["Checked"](#checked) and ["Passed on"](#passed-on) say.  It
+reads outward from the call, through parentheses, an assignment, and the `do`
+or `eval` block that the call is the last statement of.
+
+### tests\_variable
+
+```perl
+my $tests = tests_variable( $statement, canonical(@lhs) );
+```
+
+Whether a statement tests a variable, as ["Checked"](#checked) says: in the condition of
+an `if` or `unless`, after a postfix `if` or `unless`, or before an
+operator that checks.  False when there is no statement.
+
+### canonical
+
+```perl
+my $code = canonical(@elements);
+```
+
+The significant tokens of some elements, joined by one space, so that two
+spellings of one variable, such as `$self->{fh}` and
+`$self->{ fh }`, compare equal.
+
+# AUTHORS
+
+Current Maintainers:
+
+- George S. Baugh <george@troglodyne.net>
+
+# CONTRIBUTOR
+
+troglodyne-robot <trogbot@troglodyne.net>
+
+# COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 Troglodyne LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
