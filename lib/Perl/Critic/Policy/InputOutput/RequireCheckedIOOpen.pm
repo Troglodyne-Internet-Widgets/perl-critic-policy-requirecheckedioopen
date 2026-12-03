@@ -117,6 +117,11 @@ Readonly::Hash my %HANDS_ON   => map { $_ => 1 } qw{ do eval };
 
 C<classes>, C<constructors> and C<methods>.  See L</CONFIGURATION>.
 
+Returns a list of three HashRefs, the description of each parameter that
+Perl::Critic reads.
+
+    my @parameters = $policy->supported_parameters;
+
 =cut
 
 sub supported_parameters {
@@ -144,20 +149,50 @@ sub supported_parameters {
 
 =head3 default_severity
 
+Highest: a handle that did not open fails later, far from the cause.
+
+Returns Int, the C<$SEVERITY_HIGHEST> of L<Perl::Critic::Utils>.
+
+    my $severity = $policy->default_severity;
+
+=cut
+
+sub default_severity { return $SEVERITY_HIGHEST }
+
 =head3 default_themes
+
+C<bugs> and C<maintenance>.
+
+Returns a list of strings, the names of the themes.
+
+    my @themes = $policy->default_themes;
+
+=cut
+
+sub default_themes { return qw{ bugs maintenance } }
 
 =head3 applies_to
 
 The name of the method, which is where a call of a constructor or of an opener
 can be told from any other call.
 
+Returns Str, the class of PPI element.
+
+    my $class = $policy->applies_to;
+
 =cut
 
-sub default_severity { return $SEVERITY_HIGHEST }
-sub default_themes   { return qw{ bugs maintenance } }
-sub applies_to       { return 'PPI::Token::Word' }
+sub applies_to { return 'PPI::Token::Word' }
 
 =head3 violates
+
+One violation for each call that opens a handle and whose result nobody
+checks, as L</Which calls> and L</Checked> say.
+
+Returns a list of Perl::Critic::Violation objects: one when the word is the
+method of such a call, and none otherwise.
+
+    my @violations = $policy->violates($word);
 
 =cut
 
@@ -174,9 +209,12 @@ sub violates {
     my ( $first, $last, $name ) = $policy->opener_at($word);
 
 Whether a word is the method of a call that opens a handle, as
-L</Which calls> says.  If it is, the first and the last element of the call,
-which are siblings in one statement, and the name of the call for the report,
-such as C<< IO::File->new >> or C<< ->open >>.  Otherwise the empty list.
+L</Which calls> says.
+
+Returns a list of two PPI::Element objects and a string: the first and the
+last element of the call, which are siblings in one statement, and the name of
+the call for the report, such as C<< IO::File->new >> or C<< ->open >>.
+Returns nothing when the word is not the method of such a call.
 
 =cut
 
@@ -214,6 +252,8 @@ from an element: the last statement before it that declares the variable or
 assigns to it, as L</statements_before> finds them, assigns the result of
 C<< CLASS->CONSTRUCTOR >>.
 
+Returns 1 when it does, and 0 otherwise.
+
 =cut
 
 sub is_constructed {
@@ -242,6 +282,8 @@ Whether the value of the elements from C<$first> to C<$last>, siblings in one
 statement, is checked or passed on, as L</Checked> and L</Passed on> say.  It
 reads outward from the call, through parentheses, an assignment, and the C<do>
 or C<eval> block that the call is the last statement of.
+
+Returns 1 when the value is checked or passed on, and 0 otherwise.
 
 =cut
 
@@ -315,6 +357,9 @@ the statements of a condition before a block, as in C<if ( my $fh = ... ) { }>.
 The statements inside an earlier statement, such as the body of a sub, are not
 among them.
 
+Returns a list of PPI::Statement objects, nearest first, which is empty when
+no statement runs before the element.
+
 =cut
 
 sub statements_before {
@@ -339,10 +384,12 @@ sub statements_before {
 
     my $value = assignment_to( $statement, '$fh' );
 
-What a statement assigns to a scalar: an array reference of the significant
-elements after the C<=> of C<my $fh = ...> or C<$fh = ...>, which is empty for
-a declaration with no such C<=>, as C<my ( $fh ) = @_>.  Undef when the
-statement neither declares the variable nor assigns to it.
+What a statement assigns to a scalar.
+
+Returns ArrayRef, the significant elements after the C<=> of C<my $fh = ...>
+or C<$fh = ...>.  The array is empty for a declaration with no such C<=>, as
+C<my ( $fh ) = @_>.  Returns undef when the statement neither declares the
+variable nor assigns to it.
 
 =cut
 
@@ -364,7 +411,9 @@ sub assignment_to {
 
 Whether a statement tests a variable, as L</Checked> says: in the condition of
 an C<if> or C<unless>, after a postfix C<if> or C<unless>, or before an
-operator that checks.  False when there is no statement.
+operator that checks.
+
+Returns 1 when it does, and 0 otherwise, also when there is no statement.
 
 =cut
 
@@ -406,6 +455,9 @@ sub tests_variable {
 The significant tokens of some elements, joined by one space, so that two
 spellings of one variable, such as C<< $self->{fh} >> and
 C<< $self->{ fh } >>, compare equal.
+
+Returns Str, the tokens joined by one space, which is empty when there are no
+significant tokens.
 
 =cut
 

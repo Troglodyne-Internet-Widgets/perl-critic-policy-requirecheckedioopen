@@ -100,16 +100,55 @@ IO::Socket::INET, IO::Socket::UNIX and IO::Socket::IP.
 
 `classes`, `constructors` and `methods`.  See ["CONFIGURATION"](#configuration).
 
+Returns a list of three HashRefs, the description of each parameter that
+Perl::Critic reads.
+
+```perl
+my @parameters = $policy->supported_parameters;
+```
+
 ### default\_severity
 
+Highest: a handle that did not open fails later, far from the cause.
+
+Returns Int, the `$SEVERITY_HIGHEST` of [Perl::Critic::Utils](https://metacpan.org/pod/Perl%3A%3ACritic%3A%3AUtils).
+
+```perl
+my $severity = $policy->default_severity;
+```
+
 ### default\_themes
+
+`bugs` and `maintenance`.
+
+Returns a list of strings, the names of the themes.
+
+```perl
+my @themes = $policy->default_themes;
+```
 
 ### applies\_to
 
 The name of the method, which is where a call of a constructor or of an opener
 can be told from any other call.
 
+Returns Str, the class of PPI element.
+
+```perl
+my $class = $policy->applies_to;
+```
+
 ### violates
+
+One violation for each call that opens a handle and whose result nobody
+checks, as ["Which calls"](#which-calls) and ["Checked"](#checked) say.
+
+Returns a list of Perl::Critic::Violation objects: one when the word is the
+method of such a call, and none otherwise.
+
+```perl
+my @violations = $policy->violates($word);
+```
 
 ### opener\_at
 
@@ -118,9 +157,12 @@ my ( $first, $last, $name ) = $policy->opener_at($word);
 ```
 
 Whether a word is the method of a call that opens a handle, as
-["Which calls"](#which-calls) says.  If it is, the first and the last element of the call,
-which are siblings in one statement, and the name of the call for the report,
-such as `IO::File->new` or `->open`.  Otherwise the empty list.
+["Which calls"](#which-calls) says.
+
+Returns a list of two PPI::Element objects and a string: the first and the
+last element of the call, which are siblings in one statement, and the name of
+the call for the report, such as `IO::File->new` or `->open`.
+Returns nothing when the word is not the method of such a call.
 
 ### is\_constructed
 
@@ -132,6 +174,8 @@ Whether a scalar is set from a constructor of one of the classes, as seen
 from an element: the last statement before it that declares the variable or
 assigns to it, as ["statements\_before"](#statements_before) finds them, assigns the result of
 `CLASS->CONSTRUCTOR`.
+
+Returns 1 when it does, and 0 otherwise.
 
 ## FUNCTIONS
 
@@ -148,6 +192,8 @@ statement, is checked or passed on, as ["Checked"](#checked) and ["Passed on"](#
 reads outward from the call, through parentheses, an assignment, and the `do`
 or `eval` block that the call is the last statement of.
 
+Returns 1 when the value is checked or passed on, and 0 otherwise.
+
 ### statements\_before
 
 ```perl
@@ -160,16 +206,21 @@ the statements of a condition before a block, as in `if ( my $fh = ... ) { }`.
 The statements inside an earlier statement, such as the body of a sub, are not
 among them.
 
+Returns a list of PPI::Statement objects, nearest first, which is empty when
+no statement runs before the element.
+
 ### assignment\_to
 
 ```perl
 my $value = assignment_to( $statement, '$fh' );
 ```
 
-What a statement assigns to a scalar: an array reference of the significant
-elements after the `=` of `my $fh = ...` or `$fh = ...`, which is empty for
-a declaration with no such `=`, as `my ( $fh ) = @_`.  Undef when the
-statement neither declares the variable nor assigns to it.
+What a statement assigns to a scalar.
+
+Returns ArrayRef, the significant elements after the `=` of `my $fh = ...`
+or `$fh = ...`.  The array is empty for a declaration with no such `=`, as
+`my ( $fh ) = @_`.  Returns undef when the statement neither declares the
+variable nor assigns to it.
 
 ### tests\_variable
 
@@ -179,7 +230,9 @@ my $tests = tests_variable( $statement, canonical(@lhs) );
 
 Whether a statement tests a variable, as ["Checked"](#checked) says: in the condition of
 an `if` or `unless`, after a postfix `if` or `unless`, or before an
-operator that checks.  False when there is no statement.
+operator that checks.
+
+Returns 1 when it does, and 0 otherwise, also when there is no statement.
 
 ### canonical
 
@@ -190,6 +243,9 @@ my $code = canonical(@elements);
 The significant tokens of some elements, joined by one space, so that two
 spellings of one variable, such as `$self->{fh}` and
 `$self->{ fh }`, compare equal.
+
+Returns Str, the tokens joined by one space, which is empty when there are no
+significant tokens.
 
 # BUGS
 
